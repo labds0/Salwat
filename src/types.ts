@@ -4,7 +4,7 @@ export type AlertPrayerKey = Exclude<PrayerKey, 'sunrise'>;
 
 export type RawatibId = 'fajr_before' | 'dhuhr_before' | 'dhuhr_after' | 'maghrib_after' | 'isha_after';
 
-export type ToneId = 'bell' | 'chime' | 'beep' | 'naghma';
+export type ToneId = 'adhan' | 'bell' | 'chime' | 'beep' | 'naghma' | 'custom';
 
 export type Boost = 100 | 200 | 300;
 

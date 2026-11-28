@@ -75,10 +75,12 @@ export const RAWATIB: {
 ];
 
 export const TONES: { id: ToneId; name: string; note: string }[] = [
+  { id: 'adhan', name: 'الأذان', note: 'أذان المغرب (النغمة الأساسية)' },
   { id: 'bell', name: 'جرس هادئ', note: 'رنين ناعم طويل' },
   { id: 'chime', name: 'نغمة صاعدة', note: 'ثلاث نغمات متتابعة' },
   { id: 'beep', name: 'تنبيه قصير', note: 'ثلاث صفارات خفيفة' },
   { id: 'naghma', name: 'نغمة وتريّة', note: 'أربع نغمات هادئة' },
+  { id: 'custom', name: 'نغمة من موبايلك', note: 'تختارها من نغمات الموبايل' },
 ];
 
 export const LEAD_OPTIONS = [0, 5, 10, 15, 20, 30];
