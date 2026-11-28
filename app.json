@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "صلواتي",
+    "slug": "salawat",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F3F6F1",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0F5C46"
+    },
+    "android": {
+      "package": "com.mahmoud.salawat",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#0F5C46",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.VIBRATE",
+        "android.permission.WAKE_LOCK"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "plugins": [
+      "expo-audio",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#0F5C46",
+          "sounds": [
+            "./assets/sounds/bell_100.wav",
+            "./assets/sounds/bell_200.wav",
+            "./assets/sounds/bell_300.wav",
+            "./assets/sounds/chime_100.wav",
+            "./assets/sounds/chime_200.wav",
+            "./assets/sounds/chime_300.wav",
+            "./assets/sounds/beep_100.wav",
+            "./assets/sounds/beep_200.wav",
+            "./assets/sounds/beep_300.wav",
+            "./assets/sounds/naghma_100.wav",
+            "./assets/sounds/naghma_200.wav",
+            "./assets/sounds/naghma_300.wav"
+          ]
+        }
+      ]
+    ]
+  }
+}
