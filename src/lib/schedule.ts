@@ -30,18 +30,20 @@ const CATEGORY_NAMES: Record<AlertCategory, string> = {
 };
 
 export function soundFileName(tone: ToneId, boost: Boost): string {
-  return `${tone}_${boost}.wav`;
+  // «default» = صوت التنبيهات الافتراضي في الموبايل، والمستخدم بيغيّره من إعدادات القناة.
+  if (tone === 'custom') return 'default';
+  return `${tone}_${boost}.${tone === 'adhan' ? 'mp3' : 'wav'}`;
 }
 
 export function channelIdFor(category: AlertCategory, tone: ToneId, boost: Boost): string {
-  return `${category}_${tone}_${boost}`;
+  return tone === 'custom' ? `${category}_custom` : `${category}_${tone}_${boost}`;
 }
 
 export function channelSpecFor(category: AlertCategory, tone: ToneId, boost: Boost): ChannelSpec {
   const toneName = TONES.find((t) => t.id === tone)?.name ?? tone;
   return {
     id: channelIdFor(category, tone, boost),
-    name: `${CATEGORY_NAMES[category]} — ${toneName} ${boost}%`,
+    name: tone === 'custom' ? `${CATEGORY_NAMES[category]} — نغمة من الموبايل` : `${CATEGORY_NAMES[category]} — ${toneName} ${boost}%`,
     soundFile: soundFileName(tone, boost),
   };
 }
@@ -116,7 +118,7 @@ export function buildPlan(args: {
             date: repeatAt,
             tone: settings.prayerTone,
             boost: settings.boost,
-            channelId: channelIdFor('wake', settings.prayerTone, settings.boost),
+            channelId: channelIdFor('prayer', settings.prayerTone, settings.boost),
             wake: { prayer, dayKey },
           });
         }
@@ -171,13 +173,18 @@ export function channelsForPlan(plan: PlannedAlert[]): ChannelSpec[] {
   const map = new Map<string, ChannelSpec>();
   for (const alert of plan) {
     if (!map.has(alert.channelId)) {
-      map.set(alert.channelId, channelSpecFor(alert.category, alert.tone, alert.boost));
+      const category = alert.category === 'wake' ? 'prayer' : alert.category;
+      map.set(alert.channelId, channelSpecFor(category, alert.tone, alert.boost));
     }
   }
   return Array.from(map.values());
 }
 
-/** أسماء القنوات التي ينشئها التطبيق، لتنظيف القديم منها فقط. */
+/**
+ * قنوات التنبيه الجاهزة اللي ممكن نمسحها لما تبطّل مستخدمة.
+ * قنوات «نغمة الموبايل» والقناة التجريبية عمرنا ما بنمسحها،
+ * عشان اختيار المستخدم للنغمة ميضيعش.
+ */
 export function isOwnChannelId(id: string): boolean {
-  return /^(prayer|rawatib|wird|test|wake)_(bell|chime|beep|naghma)_(100|200|300)$/.test(id);
+  return /^(prayer|rawatib|wird|wake)_(adhan|bell|chime|beep|naghma)_(100|200|300)$/.test(id);
 }

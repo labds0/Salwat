@@ -11,7 +11,7 @@ export const DEFAULT_SETTINGS: Settings = {
   asrMadhab: 'shafi',
   leadMinutes: 10,
   boost: 200,
-  prayerTone: 'bell',
+  prayerTone: 'adhan',
   rawatibTone: 'chime',
   prayerAlerts: { fajr: true, dhuhr: true, asr: true, maghrib: true, isha: true },
   rawatibAlerts: {

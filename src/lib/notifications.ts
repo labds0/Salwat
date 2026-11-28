@@ -2,6 +2,7 @@ import * as Application from 'expo-application';
 import * as Notifications from 'expo-notifications';
 import { Linking, Platform } from 'react-native';
 import type { Boost, ToneId } from '../types';
+import { TONES } from '../constants';
 import { channelIdFor, channelSpecFor, isOwnChannelId, type ChannelSpec, type PlannedAlert } from './schedule';
 
 export type PermissionState = 'granted' | 'denied' | 'undetermined';
@@ -30,8 +31,22 @@ export async function getPermissionState(): Promise<PermissionState> {
   }
 }
 
+/** أندرويد ١٣+ ما بيعرضش طلب إذن الإشعارات إلا بعد وجود قناة واحدة على الأقل، فبنعملها قبل الطلب. */
+async function ensureBaseChannel(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  try {
+    await Notifications.setNotificationChannelAsync('general', {
+      name: 'إشعارات عامة',
+      importance: Notifications.AndroidImportance.DEFAULT,
+    });
+  } catch {
+    // لو فشلت، هنكمل ونحاول نطلب الإذن برضه.
+  }
+}
+
 export async function requestPermission(): Promise<PermissionState> {
   try {
+    await ensureBaseChannel();
     const permissions = await Notifications.requestPermissionsAsync();
     return permissions.granted ? 'granted' : 'denied';
   } catch {
@@ -39,7 +54,7 @@ export async function requestPermission(): Promise<PermissionState> {
   }
 }
 
-async function ensureChannels(specs: ChannelSpec[]): Promise<void> {
+async function ensureChannels(specs: ChannelSpec[], prune = true): Promise<void> {
   if (Platform.OS !== 'android') return;
   const existing = (await Notifications.getNotificationChannelsAsync()) ?? [];
   const wanted = new Set(specs.map((spec) => spec.id));
@@ -60,6 +75,7 @@ async function ensureChannels(specs: ChannelSpec[]): Promise<void> {
     });
   }
 
+  if (!prune) return;
   for (const channel of existing) {
     if (isOwnChannelId(channel.id) && !wanted.has(channel.id)) {
       await Notifications.deleteNotificationChannelAsync(channel.id);
@@ -76,7 +92,13 @@ export async function syncSchedule(plan: PlannedAlert[], specs: ChannelSpec[]): 
   }
   try {
     await ensureChannels(specs);
-    await Notifications.cancelAllScheduledNotificationsAsync();
+    // بنلغي كل المجدول ما عدا التنبيه التجريبي، عشان إعادة الجدولة ما تقتلوش.
+    const pending = await Notifications.getAllScheduledNotificationsAsync();
+    await Promise.all(
+      pending
+        .filter((item) => (item.content.data as { key?: string } | undefined)?.key !== 'test')
+        .map((item) => Notifications.cancelScheduledNotificationAsync(item.identifier)),
+    );
     let scheduled = 0;
     for (const alert of plan) {
       await Notifications.scheduleNotificationAsync({
@@ -105,12 +127,37 @@ export async function scheduleTestNotification(tone: ToneId, boost: Boost): Prom
     return { ok: false, error: 'التنبيهات بتشتغل على أندرويد فقط.' };
   }
   try {
-    const spec = channelSpecFor('test', tone, boost);
-    await ensureChannels([spec]);
-    await Notifications.scheduleNotificationAsync({
+    await ensureBaseChannel();
+    let permissions = await Notifications.getPermissionsAsync();
+    if (!permissions.granted) permissions = await Notifications.requestPermissionsAsync();
+    if (!permissions.granted) {
+      return {
+        ok: false,
+        error:
+          'الإشعارات مقفولة للتطبيق. افتح إعدادات الموبايل ← التطبيقات ← صلواتي ← الإشعارات، وفعّلها، وبعدها جرّب تاني.',
+      };
+    }
+
+    // نغمة الموبايل: التجربة بتستخدم نفس قناة الصلوات، فتسمع النغمة اللي اخترتها فعلًا.
+    const spec = tone === 'custom' ? channelSpecFor('prayer', 'custom', 100) : channelSpecFor('test', tone, boost);
+    await ensureChannels([spec], false);
+
+    // نمسح أي تجريبي قديم لسه مستني، عشان ما يوصلش اتنين.
+    const pending = await Notifications.getAllScheduledNotificationsAsync();
+    for (const item of pending) {
+      if ((item.content.data as { key?: string } | undefined)?.key === 'test') {
+        await Notifications.cancelScheduledNotificationAsync(item.identifier);
+      }
+    }
+
+    const toneName = TONES.find((item) => item.id === tone)?.name ?? tone;
+    const testId = await Notifications.scheduleNotificationAsync({
       content: {
         title: 'تنبيه تجريبي',
-        body: `هذا تنبيه تجريبي بنغمة «${tone}» على ${boost}%. لو وصلك والشاشة مقفولة فالإعدادات سليمة.`,
+        body:
+          tone === 'custom'
+            ? 'ده تنبيه تجريبي بنغمة الموبايل اللي اخترتها. لو وصلك والشاشة مقفولة فالإعدادات سليمة.'
+            : `ده تنبيه تجريبي بنغمة «${toneName}» على ${boost}%. لو وصلك والشاشة مقفولة فالإعدادات سليمة.`,
         data: { key: 'test' },
       },
       trigger: {
@@ -119,9 +166,51 @@ export async function scheduleTestNotification(tone: ToneId, boost: Boost): Prom
         channelId: spec.id,
       },
     });
+    const after = await Notifications.getAllScheduledNotificationsAsync();
+    if (!after.some((item) => item.identifier === testId)) {
+      return { ok: false, error: 'أندرويد ما سجّلش التنبيه (ممكن توفير البطارية أو إذن التنبيهات الدقيقة).' };
+    }
     return { ok: true };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/**
+ * يفتح شاشة إعدادات قناة التنبيه في أندرويد، وهناك تدوس «الصوت» وتختار أي نغمة من نغمات موبايلك.
+ * أندرويد بيحفظ الاختيار للقناة، والتطبيق مش بيمسحه.
+ */
+export async function openChannelSoundSettings(
+  category: 'prayer' | 'rawatib' | 'wird',
+): Promise<{ ok: boolean; error?: string }> {
+  if (Platform.OS !== 'android') return { ok: false, error: 'اختيار النغمة من الموبايل بيشتغل على أندرويد فقط.' };
+  const spec = channelSpecFor(category, 'custom', 100);
+  const pkg = Application.applicationId ?? 'com.mahmoud.salawat';
+  try {
+    await ensureChannels([spec], false);
+  } catch {
+    // لو فشل إنشاء القناة هنحاول نفتح الإعدادات برضه.
+  }
+  try {
+    await Linking.sendIntent('android.settings.CHANNEL_NOTIFICATION_SETTINGS', [
+      { key: 'android.provider.extra.APP_PACKAGE', value: pkg },
+      { key: 'android.provider.extra.CHANNEL_ID', value: spec.id },
+    ]);
+    return { ok: true };
+  } catch {
+    try {
+      await Linking.sendIntent('android.settings.APP_NOTIFICATION_SETTINGS', [
+        { key: 'android.provider.extra.APP_PACKAGE', value: pkg },
+      ]);
+      return { ok: true };
+    } catch {
+      try {
+        await Linking.openSettings();
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'مقدرتش أفتح إعدادات الإشعارات. افتحها من إعدادات الموبايل ← التطبيقات ← صلواتي.' };
+      }
+    }
   }
 }
 
