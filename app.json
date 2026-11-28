@@ -24,6 +24,7 @@
       "permissions": [
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.USE_EXACT_ALARM",
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.VIBRATE",
         "android.permission.WAKE_LOCK"
@@ -40,6 +41,9 @@
           "icon": "./assets/notification-icon.png",
           "color": "#0F5C46",
           "sounds": [
+            "./assets/sounds/adhan_100.mp3",
+            "./assets/sounds/adhan_200.mp3",
+            "./assets/sounds/adhan_300.mp3",
             "./assets/sounds/bell_100.wav",
             "./assets/sounds/bell_200.wav",
             "./assets/sounds/bell_300.wav",
